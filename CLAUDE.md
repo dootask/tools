@@ -24,7 +24,7 @@ npm publish
 
 ## 项目结构
 
-- `src/` - 前端工具库（2.x），入口 `index.ts`
+- `src/` - 前端工具库（3.x），入口 `index.ts`
   - `channel.ts` - 通道：只负责收发协议信封（目前有 frame，electron / app / bridge 待补）
   - `client.ts` - 连接：握手、调用、事件、回调、应用令牌续期
   - `api.ts` - 对外接口，和 README「API 文档」一一对应

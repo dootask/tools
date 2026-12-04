@@ -8,7 +8,7 @@ DooTask 应用的前端工具库。应用的窗口页面、扩展、外部打开
 
 应用的配置写法（`config.yml` 的 `menu_items`、`extensions`、`permissions` 等）见 [DooTask 应用开发指南](https://appstore.dootask.com/development/manual)。
 
-> 2.x 是重新设计的版本，接口和通信协议都和 1.x 不兼容，需要 DooTask 1.11.0 以上。从 1.x 升级见文末「从 1.x 升级」。
+> 当前是 3.x。前端接口和 2.x 完全一致，升级只需换版本号；变的是 `doo` 命令行的 `--json` 输出，见文末「从 2.x 升级」。2.x 相对 1.x 是重新设计的版本，接口和通信协议都不兼容，需要 DooTask 1.11.0 以上，从 1.x 升级见文末「从 1.x 升级」。
 
 ## 特点
 
@@ -19,7 +19,7 @@ DooTask 应用的前端工具库。应用的窗口页面、扩展、外部打开
 ## 安装
 
 ```bash
-npm install @dootask/tools@^2
+npm install @dootask/tools@^3
 ```
 
 ## 快速开始
@@ -121,7 +121,7 @@ interface Env {
   platform: "web" | "electron" | "app"
   presentation: "page" | "window" | null   // 只有窗口有，其他为 null；手机上总是 "page"
   mobile: boolean
-  protocol: number                                  // 通信协议版本，2.x 为 2
+  protocol: number                                  // 通信协议版本，当前为 2
 }
 
 interface SystemInfo {
@@ -553,9 +553,15 @@ const res = await fetch("/apps/example/api/list", {
 - 弹框、选人、图片预览由桥接页临时铺满页面显示，只有轻提示时只占页面顶部，铺满时键盘焦点在桥接页里（Esc 可关闭弹框），关闭后还给页面原来的元素；平时隐藏、不挡点击；
 - 页面不能用 `Content-Security-Policy` 的 `frame-src` / `child-src` 拦掉 DooTask 的地址。
 
+## 从 2.x 升级
+
+前端接口没有变化，把 `@dootask/tools` 升到 3.x 即可，代码不用改。
+
+变的是 `doo` 命令行（`@dootask/cli`）：`--json` 输出改成了统一信封，成功是 `{"ok":true,"data":...}`、失败是 `{"ok":false,"code":"...","message":"..."}`，直接解析旧格式的脚本要改读 `data`；危险操作在未带 `--yes` 时不再报错退出，改为返回 `needs_confirm`（退出码 4）。详见 CHANGELOG 的 3.0.0。
+
 ## 从 1.x 升级
 
-2.x 不兼容 1.x，接口对照如下：
+2.x 起接口重新设计，与 1.x 不兼容（3.x 沿用 2.x 的接口），对照如下：
 
 | 1.x | 2.x |
 | --- | --- |
