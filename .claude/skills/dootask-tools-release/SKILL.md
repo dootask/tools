@@ -40,7 +40,7 @@ skill 在本地只做"准备 + 打 tag + push"；真正的构建发布全部由 
 发布进度：
 - [ ] 前置检查（main / 干净 / 同步 / node≥14 / gh / secrets 提示）
 - [ ] Step 1 决定新版本号
-- [ ] Step 2 写入版本号到所有包文件
+- [ ] Step 2 写入版本号到所有包文件 + 检查 README 等说明文件的版本表述
 - [ ] Step 3 撰写 CHANGELOG
 - [ ] 汇总变更 → 用户确认 → commit + tag + push
 - [ ] 确认 GitHub Actions Release 工作流 success
@@ -80,6 +80,14 @@ server/python/dootask/__init__.py               __version__ = "..."
 ```
 
 > 实际发布时 Action 也会用 `npm version --no-git-tag-version` 注入一遍——这一步是给"人/IDE/`go install` 等"看的，保持文件与 tag 一致。
+
+**顺带检查说明文件的版本表述**：改了版本号，文档容易过期，看一眼根 `README.md`（以及 `CLAUDE.md`、`server/cli/README.md`、`server/python/README.md` 等）有没有该跟着改的地方：
+
+- 安装命令的版本范围，如 `npm install @dootask/tools@^2` —— 跨 major 后要改成 `@^3`，否则照文档装的人拿不到新版
+- "当前是 X 版本"这类总述、`Env.protocol` 之类的版本注释
+- 文末升级章节：**跨 major 时**补一段「从 X 升级」，写清哪里不兼容、怎么改；minor / patch 不用加
+
+该改就改，和版本号进同一个 `release:` 提交；没过期内容就跳过，别为了凑改动去动文档。
 
 完成后用 `git diff --stat` 给用户展示改动文件清单。
 
@@ -141,6 +149,7 @@ git log ${LAST_TAG}..HEAD --stat
 提交规范：
 - commit message 用 `release: v<版本号>`（与历史一致）
 - **只 add 本次发布相关改动**，按文件名/目录显式添加，不要用 `git add -A` / `git add .`
+- 本次若在 Step 2 同步改了 `README.md` / `CLAUDE.md` 等说明文件，必须把它们也逐项 add 进这条命令——漏掉的话文档改动会留在工作区，release 提交里看不到
 - 推完才打 tag，不要单独 push tag——一次 push 同时推 main 和 tag，保证 Action 看到一致状态
 
 ## push 之后：确认发布工作流（Action 才是真正出包）
