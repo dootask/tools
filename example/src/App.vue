@@ -121,7 +121,23 @@ const groups: Array<{ title: string; actions: Action[] }> = [
       {
         name: "dialog.confirm",
         label: "确认框",
-        handler: () => doo.dialog.confirm({ title: "删除", content: "确定删除这条记录吗？" }),
+        handler: () => doo.dialog.confirm({ title: "删除", content: "确定删除这条记录吗？", okType: "danger" }),
+      },
+      {
+        name: "dialog.confirmCheck",
+        label: "带复选框确认",
+        handler: () =>
+          doo.dialog.confirmCheck({
+            title: "卸载应用",
+            content: "确定要卸载示例应用吗？",
+            okType: "danger",
+            checkbox: { label: "同时删除应用数据", tip: "删除后不可恢复", danger: true },
+          }),
+      },
+      {
+        name: "dialog.input",
+        label: "输入框",
+        handler: () => doo.dialog.input({ title: "请输入地址", placeholder: "https://example.com" }),
       },
       {
         name: "selectUsers",

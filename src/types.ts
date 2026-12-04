@@ -70,13 +70,53 @@ export interface RequestOptions {
   headers?: Record<string, string>
 }
 
+export type DialogOkType = "primary" | "danger" | "warning"
+
 export interface DialogOptions {
   title: string
-  /** 纯文本 */
+  /** 纯文本，支持 \n 换行 */
   content?: string
   okText?: string
+  /** 确定按钮颜色，默认 primary */
+  okType?: DialogOkType
   cancelText?: string
   width?: number
+}
+
+export interface DialogCheckbox {
+  /** 复选框文案 */
+  label: string
+  /** 复选框下方的说明（可选） */
+  tip?: string
+  /** 默认是否勾选，默认 false */
+  checked?: boolean
+  /** 说明文字按警示色（红色）显示；无说明时作用于复选框文案 */
+  danger?: boolean
+}
+
+export interface DialogConfirmCheckOptions extends DialogOptions {
+  checkbox: DialogCheckbox
+}
+
+export interface DialogConfirmCheckResult {
+  confirmed: boolean
+  checked: boolean
+}
+
+export interface DialogInputOptions {
+  title?: string
+  value?: string | number
+  placeholder?: string
+  okText?: string
+  okType?: DialogOkType
+  cancelText?: string
+  /** 多行输入，回车换行 */
+  multiline?: boolean
+  maxlength?: number
+  /** 弹数字键盘 */
+  numeric?: boolean
+  /** 打开时聚焦输入框，默认 true */
+  autofocus?: boolean
 }
 
 export interface SelectedIds {

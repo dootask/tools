@@ -9,6 +9,9 @@ import type {
   AddTaskParams,
   CapsuleMenu,
   CapsulePosition,
+  DialogConfirmCheckOptions,
+  DialogConfirmCheckResult,
+  DialogInputOptions,
   DialogOptions,
   Env,
   Language,
@@ -137,6 +140,17 @@ export const dialog = {
   error: (options: DialogOptions): Promise<void> => call("dialog.error", options),
   /** 确定返回 true，取消返回 false */
   confirm: async (options: DialogOptions): Promise<boolean> => (await call("dialog.confirm", options)) === true,
+  /** 带复选框的确认框：返回 {confirmed, checked}（取消时 checked 恒为 false）；旧版 DooTask 不支持时抛 unsupported，可先用 isSupported("dialog.confirmCheck") 判断 */
+  confirmCheck: async (options: DialogConfirmCheckOptions): Promise<DialogConfirmCheckResult> => {
+    const res = await call<{ confirmed?: boolean; checked?: boolean }>("dialog.confirmCheck", options)
+    const confirmed = res?.confirmed === true
+    return { confirmed, checked: confirmed && res?.checked === true }
+  },
+  /** 输入弹窗：确定返回输入值，取消返回 null；旧版 DooTask 不支持时抛 unsupported，可先用 isSupported("dialog.input") 判断 */
+  input: async (options: DialogInputOptions = {}): Promise<string | null> => {
+    const res = await call<string | null>("dialog.input", options)
+    return typeof res === "string" ? res : null
+  },
 }
 
 /** 选人，用户关掉选择器时抛 cancelled */

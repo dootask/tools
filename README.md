@@ -190,18 +190,47 @@ interface RequestOptions {
 | `toast.success(text)` / `toast.error(text)` / `toast.warning(text)` / `toast.info(text)` | `Promise<void>` | 轻提示 |
 | `dialog.alert(options)` / `dialog.info(options)` / `dialog.success(options)` / `dialog.warning(options)` / `dialog.error(options)` | `Promise<void>` | 提示框，关闭后 resolve |
 | `dialog.confirm(options)` | `Promise<boolean>` | 确认框，确定返回 `true`，取消返回 `false` |
+| `dialog.confirmCheck(options)` | `Promise<{confirmed: boolean, checked: boolean}>` | 带复选框的确认框，取消时 `checked` 恒为 `false`（可先用 `isSupported("dialog.confirmCheck")` 判断） |
+| `dialog.input(options?)` | `Promise<string \| null>` | 输入弹窗，确定返回输入值，取消返回 `null`（可先用 `isSupported("dialog.input")` 判断） |
 | `selectUsers(options?)` | `Promise<{users: number[], groups: number[]}>` | 选人，用户关掉选择器时抛 `cancelled` |
 | `selectImage(options?)` | `Promise<{url: string, path: string}>` | 选一张图片：打开 DooTask 的图片空间，可以点选上传过的图片，也可以上传新图片；用户关掉时抛 `cancelled` |
 | `previewImage(urls, index?)` | `Promise<void>` | 预览图片 |
 | `download(url)` | `Promise<void>` | 下载文件 |
 
 ```typescript
+type DialogOkType = "primary" | "danger" | "warning"
+
 interface DialogOptions {
   title: string
-  content?: string        // 纯文本
+  content?: string        // 纯文本，支持 \n 换行
   okText?: string
+  okType?: DialogOkType   // 确定按钮颜色，默认 primary
   cancelText?: string
   width?: number
+}
+
+interface DialogCheckbox {
+  label: string           // 复选框文案
+  tip?: string            // 复选框下方说明
+  checked?: boolean       // 默认是否勾选，默认 false
+  danger?: boolean        // 按警示色（红色）显示说明；无说明时作用于文案
+}
+
+interface DialogConfirmCheckOptions extends DialogOptions {
+  checkbox: DialogCheckbox
+}
+
+interface DialogInputOptions {
+  title?: string
+  value?: string | number
+  placeholder?: string
+  okText?: string
+  okType?: DialogOkType
+  cancelText?: string
+  multiline?: boolean     // 多行输入
+  maxlength?: number
+  numeric?: boolean       // 数字键盘
+  autofocus?: boolean     // 默认 true
 }
 
 interface SelectUsersOptions {
