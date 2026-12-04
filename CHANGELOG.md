@@ -2,6 +2,20 @@
 
 DooTask Tools 仓库的版本变更记录。包含前端工具库 `@dootask/tools`、命令行 `@dootask/cli`（含 doo 二进制）、Python SDK `dootask-tools`、Node SDK 与 Go SDK，统一版本号发布。
 
+## [3.3.0]
+
+`doo.dialog` 补上了几种常用弹窗：带复选框的确认框、输入框，确认按钮还能按危险程度配色。
+
+### Features
+
+- 新增 `dialog.confirmCheck(options)`：确认框里带一个复选框（比如"同时删除应用数据"），返回 `{confirmed, checked}`；用户取消时 `checked` 恒为 `false`，不用自己再判断一遍。需要 DooTask 主程序支持，可以先用 `isSupported("dialog.confirmCheck")` 判断
+- 新增 `dialog.input(options?)`：输入弹窗，确定返回输入内容、取消返回 `null`；支持多行输入、字数上限、数字键盘、默认值、按钮文案与配色，打开时默认聚焦输入框。需要 DooTask 主程序支持，可以先用 `isSupported("dialog.input")` 判断
+- 所有 `dialog.*` 弹窗新增 `okType`（`primary` / `danger` / `warning`），"删除"这类确认按钮直接用危险色，不必只靠文案暗示风险
+
+### Documentation
+
+- 说明 `DialogOptions.content` 支持 `\n` 换行；补充 `dialog.confirmCheck`、`dialog.input`、`DialogOptions.okType` 的类型定义与用法示例，示例页新增两个按钮可直接试用
+
 ## [3.2.0]
 
 `onNativeBack` 回调会说明返回从哪来，可以只让电脑上的 Esc 关弹层、不退页面。
