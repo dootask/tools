@@ -53,6 +53,21 @@ func (o Options) Client() (*dootask.Client, error) {
 	return dootask.NewClient(o.Token, dootask.WithServer(o.Server), dootask.WithTimeout(30*time.Second), dootask.WithVersion(CompatVersion)), nil
 }
 
+// ClientWithServerDryRun 用于原生支持服务端 dry_run 的写接口（如 file patch / file write）：
+// 当 --dry-run 开启时跳过本地 guard 拦截，把 dry_run=true 发给服务端以返回真实 diff 预览（不落盘、无需确认）；
+// 非 --dry-run 时行为与 Client() 完全一致。
+func (o Options) ClientWithServerDryRun() (*dootask.Client, error) {
+	if o.Token == "" {
+		return nil, ErrNoAuth
+	}
+	if !o.DryRun {
+		if err := guard(); err != nil {
+			return nil, err
+		}
+	}
+	return dootask.NewClient(o.Token, dootask.WithServer(o.Server), dootask.WithTimeout(30*time.Second), dootask.WithVersion(CompatVersion)), nil
+}
+
 // AnonClient 构造无 token 的客户端（仅用于登录换 token）。
 func (o Options) AnonClient() *dootask.Client {
 	return dootask.NewClient("", dootask.WithServer(o.Server), dootask.WithTimeout(30*time.Second))

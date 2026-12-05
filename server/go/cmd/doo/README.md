@@ -41,7 +41,7 @@ export DOO_TOKEN=<token>
 | `--quiet, -q` | 精简输出 |
 | `--dry-run` | 预演：校验参数并返回将执行的操作，不实际执行（只读命令忽略） |
 | `--fields a,b` | 只输出指定字段（列表逐项裁剪；分页对象裁剪 `data` 内各项） |
-| `--limit N` | 列表最多输出 N 条（`file fetch` 自身的 `--limit` 为内容长度上限） |
+| `--limit N` | 列表最多输出 N 条（`file fetch` / `file read` / `file attachment` 自身的 `--limit` 为内容长度上限） |
 | `--jq 表达式` | 用内置 jq 处理输出（在 `--fields`/`--limit` 之后执行） |
 
 默认输出为人类可读表格；列表过宽的单元格会折叠换行并截断，完整数据请用 `--json`。
@@ -67,6 +67,11 @@ export DOO_TOKEN=<token>
 | `needs_confirm` | 危险操作需确认（见 `confirm` 字段） | 4 |
 | `permission_denied` | 无权限 | 1 |
 | `not_found` | 对象不存在或不可见 | 1 |
+| `version_conflict` | 文件乐观锁版本冲突（`data` 含 `current_version_id`、`base_version_id`） | 1 |
+| `patch_not_matched` | 局部修改目标未匹配或匹配不唯一 | 1 |
+| `office_editing_active` | Office 文档正被他人在线编辑（`data` 含 `active_editors`；可重试 `--conflict-policy copy`） | 1 |
+| `format_invalid` | 文件内容格式或结构不合法 | 1 |
+| `unsupported_type` | 不支持的文件类型或大小超限 | 1 |
 | `api_error` | 主程序业务错误（`message` 为原因） | 1 |
 | `server_error` | 主程序 HTTP 非 200 | 1 |
 | `network_error` / `timeout` | 网络不可达 / 请求超时 | 1 |
@@ -75,7 +80,7 @@ export DOO_TOKEN=<token>
 
 **风险级别**：每个命令为 `read` / `write` / `danger` 之一，`doo meta` 输出完整清单（命令、用法、参数、风险级别）。
 `danger` 命令在 `--json` 或非交互环境下未带 `--yes` 时**不执行**，返回 `needs_confirm`；调用方向用户确认后带 `--yes` 重跑。
-带 `--recover` 的恢复类操作按 `write` 处理。
+带 `--recover` 的恢复类操作及 `file write --base 0`（写入空白文件）按 `write` 处理；`file patch` / `file write` 加 `--dry-run` 时透传服务端预演返回真实 diff（不落盘、无需确认）。
 
 ## 命令一览
 
@@ -89,10 +94,10 @@ doo message   send | send-user | list | search | view | withdraw | forward | tod
 doo group     create | edit | add-user | remove-user | exit | transfer | disband
 doo user      info | departments | basic | search
 doo bot       list | view | create | update | delete
-doo file      list | search | view | fetch | history | create | save | rename | restore | delete   (实验性)
+doo file      list | search | view | fetch | outline | read | attachment | history | create | patch | write | rollback | save | rename | restore | delete   (实验性)
 doo report    received | my | view | template | submit | mark   (实验性)
 doo search    <关键词> [--types ...]                 (实验性)
-doo page      context | action | element             (需 --session <fd>)
+doo page      context | action | element | editor-state | apply-draft | office-exec   (需 --session <fd>)
 doo app       list | updates | catalog [--search 词] | fields <ID> | upload <zip> [--appid] | install <ID> [...] | update <ID> [...] | reinstall <ID> [...]
               | uninstall <ID> [--delete-data] | remove <ID> | logs <ID> | containers <ID> | container-logs <ID> --service | refresh
               | call <ID> [指令] [K=V ...]
@@ -112,6 +117,19 @@ doo task update 38001 --content "进展更新"        # 仅提交改动字段，
 doo project list --jq '.data[].name'
 doo message send --dialog 2889 --text "下班啦" --silence
 doo search 财务 --types task,project
+
+# 深度文件读写与活跃编辑器联动
+doo file outline 88 --json
+doo file read 88 --lines 1:120 --view markdown --json
+doo file read 88 --sheet Sheet1 --range A1:H50 --include-formulas --json
+doo file patch 88 --base 100 --ops '[{"op":"replace","old_text":"旧段落","new_text":"新段落"}]' --dry-run --json
+doo file write 88 --base 100 --format markdown --content @draft.md --summary "更新方案" --yes --json
+doo file create --name "Q4路线图" --type mind --format mind_outline --content @roadmap.md --json
+doo file rollback 88 --to 100 --json
+doo file attachment task_file 305 --json
+doo page editor-state --session 456 --entity-type file --entity-id 88 --json
+doo page apply-draft --session 456 --mode replace_selection --content "<p>润色后内容</p>" --review --reason "精简措辞" --json
+doo page office-exec excel_format_table --session 456 --params '{"scheme":"blue","borders":true}' --json
 
 # 应用插件（AppStore）
 doo app catalog --search 客户管理                  # 中文/英文/tag 模糊匹配 id/name/description/tags

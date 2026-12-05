@@ -17,9 +17,15 @@ func newFileCmd() *cobra.Command {
 		newFileSearchCmd(),
 		newFileViewCmd(),
 		newFileFetchCmd(),
+		newFileOutlineCmd(),
+		newFileReadCmd(),
+		newFileAttachmentCmd(),
 		newFileHistoryCmd(),
 		newFileRestoreCmd(),
 		newFileCreateCmd(),
+		newFilePatchCmd(),
+		newFileWriteCmd(),
+		newFileRollbackCmd(),
 		newFileSaveCmd(),
 		newFileRenameCmd(),
 		newFileDeleteCmd(),
@@ -152,7 +158,7 @@ func newFileHistoryCmd() *cobra.Command {
 			if err := c.NewGetRequest("/api/file/content/history", map[string]any{"id": id}, &out); err != nil {
 				return err
 			}
-			return cli.Output(out, []string{"id", "userid", "size", "created_at"})
+			return cli.Output(out, []string{"id", "userid", "source", "summary", "size", "created_at"})
 		},
 	}
 	return cmd
@@ -190,24 +196,80 @@ func newFileRestoreCmd() *cobra.Command {
 	return cmd
 }
 
-var fileCreateTypes = []string{"folder", "document", "mind", "drawio", "word", "excel", "ppt"}
+var fileCreateTypes = []string{"folder", "document", "mind", "drawio", "code", "txt", "word", "excel", "ppt"}
 
 func newFileCreateCmd() *cobra.Command {
-	var ftype string
-	var pid int
+	var (
+		name    string
+		ftype   string
+		pid     int
+		ext     string
+		format  string
+		content string
+		file    string
+		summary string
+	)
 	cmd := &cobra.Command{
-		Use:   "create <名称>",
-		Short: "新建文件（夹）",
-		Args:  cobra.ExactArgs(1),
+		Use:   "create [名称]",
+		Short: "新建文件（夹），支持一步写入初始内容",
+		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			name := args[0]
-			if !containsStr(fileCreateTypes, ftype) {
-				return fmt.Errorf("--type 只能是：%v", fileCreateTypes)
+			if len(args) == 1 {
+				if name != "" && name != args[0] {
+					return cli.Errorf(cli.CodeInvalidArgs, "位置参数名称与 --name 不一致")
+				}
+				name = args[0]
 			}
+			if name == "" {
+				return cli.Errorf(cli.CodeInvalidArgs, "缺少文件名称：请传位置参数 <名称> 或 --name <名称>")
+			}
+			if !containsStr(fileCreateTypes, ftype) {
+				return cli.Errorf(cli.CodeInvalidArgs, "--type 只能是：%v", fileCreateTypes)
+			}
+
+			text, hasContent, err := cli.ReadContentInput(content, cmd.Flags().Changed("content"), file, false)
+			if err != nil {
+				return err
+			}
+
+			useAiCreate := hasContent || ext != "" || format != "" || summary != "" || ftype == "code" || ftype == "txt"
+			if ftype == "folder" && useAiCreate {
+				return cli.Errorf(cli.CodeInvalidArgs, "folder 类型不支持 --content / --file / --ext / --format / --summary")
+			}
+
 			c, err := cli.Opts.Client()
 			if err != nil {
 				return err
 			}
+
+			if useAiCreate {
+				body := map[string]any{
+					"name": name,
+					"type": ftype,
+				}
+				if pid > 0 {
+					body["pid"] = pid
+				}
+				if ext != "" {
+					body["ext"] = ext
+				}
+				if format != "" {
+					body["input_format"] = format
+				}
+				if hasContent {
+					body["content"] = text
+				}
+				if summary != "" {
+					body["summary"] = summary
+				}
+				var out any
+				if err := c.NewPostRequest("/api/file/ai/create", body, &out); err != nil {
+					return err
+				}
+				cli.OK("✓ 已创建文件 %s", name)
+				return cli.Output(out, nil)
+			}
+
 			params := map[string]any{"name": name, "type": ftype}
 			if pid > 0 {
 				params["pid"] = pid
@@ -219,8 +281,15 @@ func newFileCreateCmd() *cobra.Command {
 			return cli.Output(out, []string{"id", "name", "type", "ext"})
 		},
 	}
-	cmd.Flags().StringVar(&ftype, "type", "document", "类型：folder/document/mind/drawio/word/excel/ppt")
-	cmd.Flags().IntVar(&pid, "pid", 0, "父文件夹 ID（默认根目录）")
+	f := cmd.Flags()
+	f.StringVar(&name, "name", "", "文件（夹）名称（也可作为位置参数传入）")
+	f.StringVar(&ftype, "type", "document", "类型：folder/document/mind/drawio/code/txt/word/excel/ppt")
+	f.IntVar(&pid, "pid", 0, "父文件夹 ID（默认根目录）")
+	f.StringVar(&ext, "ext", "", "扩展名（document 默认 md，传 text 建富文本）")
+	f.StringVar(&format, "format", "", "初始内容格式：markdown/html/raw/mind_outline/mind_json/drawio_xml/mermaid/json/csv")
+	f.StringVar(&content, "content", "", "初始内容（支持 @文件路径 或 @- 从标准输入读取）")
+	f.StringVar(&file, "file", "", "从本地文件读取初始内容（传 - 从标准输入读取）")
+	f.StringVar(&summary, "summary", "", "初始版本摘要")
 	return cmd
 }
 

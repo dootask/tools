@@ -20,6 +20,7 @@ var dangerCmds = map[string]bool{
 	"group disband":     true,
 	"file delete":       true,
 	"file restore":      true,
+	"file write":        true,
 	"bot delete":        true,
 	"message withdraw":  true,
 	"app uninstall":     true,
@@ -36,10 +37,11 @@ var readCmds = map[string]bool{
 	"column list":  true,
 	"dialog inbox": true, "dialog list": true, "dialog mytodo": true, "dialog search": true,
 	"dialog unread": true, "dialog users": true, "dialog view": true,
-	"file fetch": true, "file history": true, "file list": true, "file search": true, "file view": true,
+	"file attachment": true, "file fetch": true, "file history": true, "file list": true,
+	"file outline": true, "file read": true, "file search": true, "file view": true,
 	"flow list":    true,
 	"message list": true, "message search": true, "message todolist": true, "message view": true,
-	"page context": true,
+	"page context": true, "page editor-state": true,
 	"project list": true, "project view": true,
 	"report my": true, "report received": true, "report template": true, "report unread": true, "report view": true,
 	"search":          true,
@@ -55,7 +57,7 @@ func cmdPath(cmd *cobra.Command) string {
 	return strings.TrimSpace(strings.TrimPrefix(cmd.CommandPath(), cmd.Root().Name()))
 }
 
-// riskOf 命令风险级别；--recover 恢复类操作降为 write。
+// riskOf 命令风险级别；--recover 恢复类操作及 file write --base 0（写入空白文件）降为 write。
 func riskOf(cmd *cobra.Command) string {
 	p := cmdPath(cmd)
 	switch {
@@ -64,6 +66,11 @@ func riskOf(cmd *cobra.Command) string {
 	case dangerCmds[p]:
 		if f := cmd.Flags().Lookup("recover"); f != nil && f.Changed {
 			return cli.RiskWrite
+		}
+		if p == "file write" {
+			if f := cmd.Flags().Lookup("base"); f != nil && f.Changed && f.Value.String() == "0" {
+				return cli.RiskWrite
+			}
 		}
 		return cli.RiskDanger
 	}

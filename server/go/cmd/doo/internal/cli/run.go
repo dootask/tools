@@ -81,7 +81,7 @@ func Finish(err error) int {
 			e.Code = CodeInvalidArgs // cobra 参数/命令校验阶段的错误
 		}
 		if Opts.JSON {
-			writeJSON(errEnvelope{OK: false, Code: e.Code, Message: e.Message, Confirm: e.Confirm})
+			writeJSON(errEnvelope{OK: false, Code: e.Code, Message: e.Message, Confirm: e.Confirm, Data: e.Data})
 		} else {
 			fmt.Fprintln(os.Stderr, "doo: "+e.Message)
 		}
@@ -112,6 +112,7 @@ type errEnvelope struct {
 	Code    string       `json:"code"`
 	Message string       `json:"message"`
 	Confirm *ConfirmInfo `json:"confirm,omitempty"`
+	Data    any          `json:"data,omitempty"`
 }
 
 func writeJSON(v any) {
