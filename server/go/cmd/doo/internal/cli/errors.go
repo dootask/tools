@@ -20,8 +20,9 @@ const (
 	CodePatchNotMatched     = "patch_not_matched"     // 局部修改目标未匹配或匹配不唯一
 	CodeOfficeEditingActive = "office_editing_active" // Office 文档正被他人在线编辑
 	CodeFormatInvalid       = "format_invalid"        // 内容格式或结构不合法
-	CodeUnsupportedType     = "unsupported_type"      // 不支持的文件类型或超限
-	CodeAPIError            = "api_error"             // 主程序业务错误（message 为原因）
+	CodeUnsupportedType       = "unsupported_type"        // 不支持的文件类型或超限
+	CodeMissingRequiredFields = "missing_required_fields" // 缺少必填自定义字段（见 data.missing_fields）
+	CodeAPIError              = "api_error"               // 主程序业务错误（message 为原因）
 	CodeServerError         = "server_error"          // 主程序 HTTP 非 200
 	CodeNetworkError        = "network_error"         // 网络不可达
 	CodeTimeout             = "timeout"               // 请求超时
@@ -98,6 +99,12 @@ func classifyAPIError(apiErr *dootask.APIError) *Error {
 					out.Data = m
 				}
 				return out
+			}
+			// 跨项目移动/复制缺少目标项目必填自定义字段（ret=103）
+			if apiErr.Ret == 103 {
+				if _, ok := m["missing_fields"]; ok {
+					return &Error{Code: CodeMissingRequiredFields, Message: apiErr.Error(), Data: m}
+				}
 			}
 		}
 	}

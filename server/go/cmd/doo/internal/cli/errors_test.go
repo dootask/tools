@@ -59,6 +59,22 @@ func TestClassifyStructuredAPIError(t *testing.T) {
 		}
 	})
 
+	t.Run("ret=103 missing_fields maps to missing_required_fields", func(t *testing.T) {
+		apiErr := &dootask.APIError{
+			Ret:  103,
+			Msg:  "请填写目标项目的必填自定义字段",
+			Data: json.RawMessage(`{"missing_fields":[{"id":15,"name":"客户等级","type":"select"}]}`),
+		}
+		got := Classify(apiErr)
+		if got.Code != CodeMissingRequiredFields {
+			t.Fatalf("期望 code=%q，得到 %q", CodeMissingRequiredFields, got.Code)
+		}
+		m, ok := got.Data.(map[string]any)
+		if !ok || m["missing_fields"] == nil {
+			t.Fatalf("期望 Data 包含 missing_fields，得到 %#v", got.Data)
+		}
+	})
+
 	t.Run("legacy api error without data.code", func(t *testing.T) {
 		apiErr := &dootask.APIError{Ret: 0, Msg: "文件不存在"}
 		got := Classify(apiErr)

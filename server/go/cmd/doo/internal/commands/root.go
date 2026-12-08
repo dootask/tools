@@ -50,6 +50,7 @@ func NewRootCmd() *cobra.Command {
 		newColumnCmd(),
 		newFlowCmd(),
 		newTagCmd(),
+		newFieldCmd(),
 		newDialogCmd(),
 		newMessageCmd(),
 		newGroupCmd(),

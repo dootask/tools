@@ -86,9 +86,12 @@ export DOO_TOKEN=<token>
 
 ```
 doo auth      login | status | logout
-doo task      list | view | files | create | subtask | update | done | undone | dialog | notify | archive | delete
+doo task      list | view | files | create | subtask | update | move | done | undone | dialog | notify | archive | delete
 doo project   list | view | create | update | exit | delete
 doo column    list | create | update | delete
+doo flow      list
+doo tag       list | create | update | delete
+doo field     list | usage | create | update | toggle | delete | move-preview
 doo dialog    list | search | view | users
 doo message   send | send-user | list | search | view | withdraw | forward | todo | done
 doo group     create | edit | add-user | remove-user | exit | transfer | disband
@@ -114,6 +117,13 @@ doo task list --project 130 --status uncompleted
 doo task create --project 130 --name "写周报" --owner 3 --end "2026-06-20 18:00:00"
 doo task done 38001
 doo task update 38001 --content "进展更新"        # 仅提交改动字段，不会清空其它字段
+doo field list --project 130                       # 查看项目生效的全局与专属自定义字段
+doo field create --project 130 --name "客户等级" --type select --options "VIP:#ff4d4f,普通" --required
+doo field update 15 --project 130 --add-options "大客户" # 追加选项并保留已有选项 ID
+doo task create --project 130 --name "跟进客户" --custom-fields '{"客户等级":"VIP","预估工时":8}'
+doo task list --project 130 --custom-fields '{"客户等级":"VIP","预估工时":{"min":5}}'
+doo field move-preview 38001 --project 131         # 跨项目移动前预检丢弃与必填字段
+doo task move 38001 --project 131 --column 20 --custom-fields '{"所属模块":"后端"}'
 doo project list --jq '.data[].name'
 doo message send --dialog 2889 --text "下班啦" --silence
 doo search 财务 --types task,project

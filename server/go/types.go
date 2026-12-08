@@ -588,9 +588,21 @@ type ProjectTask struct {
 	SubComplete int `json:"sub_complete"` // 子任务完成数量
 	Percent     int `json:"percent"`      // 完成百分比
 	// 关联数据
-	ProjectName string    `json:"project_name"` // 项目名称
-	ColumnName  string    `json:"column_name"`  // 列表名称
-	TaskTag     []TaskTag `json:"task_tag"`     // 任务标签
+	ProjectName        string             `json:"project_name"`                   // 项目名称
+	ColumnName         string             `json:"column_name"`                    // 列表名称
+	TaskTag            []TaskTag          `json:"task_tag"`                       // 任务标签
+	CustomFields       map[string]any     `json:"custom_fields,omitempty"`        // 自定义字段原始值（field_id -> value）
+	CustomFieldsDetail []TaskFieldDisplay `json:"custom_fields_detail,omitempty"` // 自定义字段可读摘要（doo task view 自动填充）
+}
+
+// TaskFieldDisplay 任务自定义字段可读项（便于直接阅读字段名与显示值）
+type TaskFieldDisplay struct {
+	FieldID int    `json:"field_id"`        // 字段ID
+	Name    string `json:"name"`            // 字段名称
+	Type    string `json:"type"`            // 字段类型
+	Scope   string `json:"scope,omitempty"` // 作用域 global|project
+	Value   any    `json:"value"`           // 原始值
+	Display string `json:"display"`         // 人类可读展示值
 }
 
 // TaskTag 任务标签（ProjectTaskTag）
@@ -657,8 +669,9 @@ type CreateTaskRequest struct {
 	Name      string   `json:"name"`       // 必填：任务名称
 	Content   string   `json:"content"`    // 可选：任务内容
 	Times     []string `json:"times"`      // 可选：计划时间
-	Owner     []int    `json:"owner"`      // 可选：负责人
-	Top       int      `json:"top"`        // 可选：置顶
+	Owner        []int          `json:"owner"`                   // 可选：负责人
+	Top          int            `json:"top"`                     // 可选：置顶
+	CustomFields map[string]any `json:"custom_fields,omitempty"` // 可选：自定义字段（键支持字段ID或名称，选项支持ID或名称）
 }
 
 // CreateSubTaskRequest 创建子任务请求

@@ -35,7 +35,7 @@ func newTaskCmd() *cobra.Command {
 
 func newTaskListCmd() *cobra.Command {
 	var project, parent, page, pageSize int
-	var status, search, tag, archived, withExtend string
+	var status, search, tag, archived, withExtend, customFields string
 	var allProject bool
 	cmd := &cobra.Command{
 		Use:   "list",
@@ -67,6 +67,12 @@ func newTaskListCmd() *cobra.Command {
 			if withExtend != "" {
 				params["with_extend"] = withExtend
 			}
+			if strings.TrimSpace(customFields) != "" {
+				if _, err := parseJSONMap(customFields, "--custom-fields"); err != nil {
+					return err
+				}
+				params["custom_fields"] = strings.TrimSpace(customFields)
+			}
 			if allProject {
 				params["scope"] = "all_project"
 			}
@@ -91,6 +97,7 @@ func newTaskListCmd() *cobra.Command {
 	f.StringVar(&tag, "tag", "", "按标签过滤")
 	f.StringVar(&archived, "archived", "", "归档过滤 all|yes|no")
 	f.StringVar(&withExtend, "with", "", "附带扩展字段，如 project_name,column_name")
+	f.StringVar(&customFields, "custom-fields", "", `按自定义字段筛选的 JSON 对象（键支持字段名或 ID，选项支持名或 ID，数字支持 {"min":1,"max":10}，日期支持 {"start":"...","end":"..."}）`)
 	f.BoolVar(&allProject, "all-project", false, "跨全部项目")
 	f.IntVar(&page, "page", 0, "页码")
 	f.IntVar(&pageSize, "page-size", 0, "每页数量")
@@ -116,6 +123,7 @@ func newTaskViewCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			enrichTaskCustomFields(c, t)
 			if err := cli.Output(t, nil); err != nil {
 				return err
 			}
@@ -176,7 +184,7 @@ func newTaskFilesCmd() *cobra.Command {
 
 func newTaskCreateCmd() *cobra.Command {
 	var project int
-	var name, content, contentFile, column, start, end, owner string
+	var name, content, contentFile, column, start, end, owner, customFields string
 	cmd := &cobra.Command{
 		Use:   "create",
 		Short: "创建任务",
@@ -195,16 +203,24 @@ func newTaskCreateCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			var cfMap map[string]any
+			if strings.TrimSpace(customFields) != "" {
+				cfMap, err = parseJSONMap(customFields, "--custom-fields")
+				if err != nil {
+					return err
+				}
+			}
 			c, err := cli.Opts.Client()
 			if err != nil {
 				return err
 			}
 			req := dootask.CreateTaskRequest{
-				ProjectID: project,
-				Name:      name,
-				Content:   content,
-				Times:     cli.BuildTimes(start, end),
-				Owner:     owners,
+				ProjectID:    project,
+				Name:         name,
+				Content:      content,
+				Times:        cli.BuildTimes(start, end),
+				Owner:        owners,
+				CustomFields: cfMap,
 			}
 			if column != "" {
 				if n, err := cli.ParseInt(column, "列"); err == nil {
@@ -233,6 +249,7 @@ func newTaskCreateCmd() *cobra.Command {
 	f.StringVar(&start, "start", "", "开始时间 YYYY-MM-DD HH:MM:SS")
 	f.StringVar(&end, "end", "", "截止时间 YYYY-MM-DD HH:MM:SS")
 	f.StringVar(&owner, "owner", "", "负责人 ID 列表，逗号分隔")
+	f.StringVar(&customFields, "custom-fields", "", `自定义字段 JSON 对象（键支持字段名或 ID，选项支持名称或 ID），如 {"客户等级":"VIP","预估工时":8}`)
 	return cmd
 }
 
@@ -264,7 +281,7 @@ func newTaskSubtaskCmd() *cobra.Command {
 }
 
 func newTaskUpdateCmd() *cobra.Command {
-	var name, content, start, end, owner, assist, color, tag, visibility string
+	var name, content, start, end, owner, assist, color, tag, visibility, customFields string
 	var flow int
 	cmd := &cobra.Command{
 		Use:   "update <任务ID>",
@@ -328,6 +345,13 @@ func newTaskUpdateCmd() *cobra.Command {
 			if f.Changed("visibility") {
 				params["visibility"] = visibility
 			}
+			if f.Changed("custom-fields") {
+				cfMap, err := parseJSONMap(customFields, "--custom-fields")
+				if err != nil {
+					return err
+				}
+				params["custom_fields"] = cfMap
+			}
 			if len(params) == 1 {
 				return fmt.Errorf("没有要更新的字段")
 			}
@@ -353,12 +377,13 @@ func newTaskUpdateCmd() *cobra.Command {
 	f.StringVar(&tag, "tag", "", "任务标签，逗号分隔 name[:color]（如 紧急:#FF0000,重要；空串清空）")
 	f.IntVar(&flow, "flow", 0, "工作流状态 ID（来自 flow list）")
 	f.StringVar(&visibility, "visibility", "", "可见性")
+	f.StringVar(&customFields, "custom-fields", "", `增量更新自定义字段 JSON 对象（键支持字段名或 ID，选项支持名称或 ID，值传 null 清空该字段）`)
 	return cmd
 }
 
 func newTaskMoveCmd() *cobra.Command {
 	var project, column, flow int
-	var owner, assist string
+	var owner, assist, customFields string
 	var completed bool
 	cmd := &cobra.Command{
 		Use:   "move <任务ID>",
@@ -407,7 +432,14 @@ func newTaskMoveCmd() *cobra.Command {
 			if f.Changed("completed") {
 				params["completed"] = completed
 			}
-			if err := c.NewGetRequest("/api/project/task/move", params, nil); err != nil {
+			if f.Changed("custom-fields") {
+				cfMap, err := parseJSONMap(customFields, "--custom-fields")
+				if err != nil {
+					return err
+				}
+				params["custom_fields"] = cfMap
+			}
+			if err := c.NewPostRequest("/api/project/task/move", params, nil); err != nil {
 				return err
 			}
 			cli.OK("✓ 已移动任务 #%d", id)
@@ -421,6 +453,7 @@ func newTaskMoveCmd() *cobra.Command {
 	f.StringVar(&owner, "owner", "", "负责人 ID 列表")
 	f.StringVar(&assist, "assist", "", "协助者 ID 列表")
 	f.BoolVar(&completed, "completed", false, "同时标记完成/未完成")
+	f.StringVar(&customFields, "custom-fields", "", "跨项目移动时补填目标项目必填自定义字段的 JSON 对象")
 	return cmd
 }
 
