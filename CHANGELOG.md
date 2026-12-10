@@ -2,6 +2,21 @@
 
 DooTask Tools 仓库的版本变更记录。包含前端工具库 `@dootask/tools`、命令行 `@dootask/cli`（含 doo 二进制）、Python SDK `dootask-tools`、Node SDK 与 Go SDK，统一版本号发布。
 
+## [3.4.0]
+
+`doo` 命令行新增全格式文件深度读写与 OnlyOffice 原地协同命令，并全面支持任务自定义字段管理与任务跨项目移动。
+
+### Features
+
+- `doo` 新增任务自定义字段全套管理命令（`doo field`），同时扩展 `doo task` 支持读写自定义字段、按字段筛选任务及跨项目移动任务
+- `doo` 新增全格式深度文件读写命令（`doo file read/write/patch/undo`），支持按大纲与局部 Patch 精准编辑文档并附带各类文件操作说明
+- `doo` 新增 `doo page office-exec` 命令，支持在在线 OnlyOffice 协同会话中原地执行编辑、排版、图表、条件格式、筛选排序、数据透视表、PPT 进阶操作及沙箱宏
+- 扩展 `doo page context`，支持采集可见正文参数并与活跃编辑器实时联动
+
+### Documentation
+
+- 更新根 README 安装与升级说明至 3.x，补充从 2.x 升级指南与 `doo` 输出格式变化说明
+
 ## [3.3.0]
 
 `doo.dialog` 补上了几种常用弹窗：带复选框的确认框、输入框，确认按钮还能按危险程度配色。
