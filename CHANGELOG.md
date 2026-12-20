@@ -2,6 +2,16 @@
 
 DooTask Tools 仓库的版本变更记录。包含前端工具库 `@dootask/tools`、命令行 `@dootask/cli`（含 doo 二进制）、Python SDK `dootask-tools`、Node SDK 与 Go SDK，统一版本号发布。
 
+## [3.5.0]
+
+`doo` 命令行新增内置 MCP（Model Context Protocol）服务端，AI 客户端可直接通过 HTTP/SSE 或 stdio 接入 DooTask。
+
+### Features
+
+- `doo` 新增 `doo mcp` 命令，内置 MCP 服务端，同时支持 Streamable HTTP（`/mcp`）、Legacy SSE（`/sse`）远程接入与本地 `--stdio` 直连模式
+- 提供 15 个读写分离的聚合工具，覆盖搜索、项目、任务、自定义字段、对话、消息、文件与汇报 8 个模块，支持通过 `--modules` 或请求参数 `?modules=` 按需启用指定模块
+- HTTP 模式按请求令牌隔离会话状态，支持多用户并发访问，并可通过 `--health-port` 与 `--guide-dir` 挂载健康检查与指南页
+
 ## [3.4.0]
 
 `doo` 命令行新增全格式文件深度读写与 OnlyOffice 原地协同命令，并全面支持任务自定义字段管理与任务跨项目移动。

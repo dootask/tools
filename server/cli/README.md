@@ -57,6 +57,18 @@ doo app catalog --search 客户管理
 
 错误码、输出信封的完整说明见 [doo CLI 文档](https://github.com/dootask/tools/blob/main/server/go/cmd/doo/README.md)，生产环境的参考实现见 [DooTask AI 插件](https://github.com/dootask/system-plugins/tree/main/ai)。
 
+### 内置 MCP 服务端
+
+除命令行调用外，`doo` 也内置了 MCP（Model Context Protocol）服务端（15 个读写分离聚合工具，支持按模块过滤）：
+
+```bash
+# 本地 stdio 模式（供 Claude Desktop / Cursor 等客户端直连）
+doo mcp --stdio --server https://your-dootask.com --token dtp_xxx
+
+# 远程 HTTP/SSE 模式（/mcp 与 /sse，按请求令牌隔离多用户会话）
+doo mcp --server https://your-dootask.com --port 7000 --modules task,project,search
+```
+
 ---
 
 ## 平台支持
