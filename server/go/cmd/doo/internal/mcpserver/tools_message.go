@@ -28,7 +28,7 @@ type manageMessageInput struct {
 	TextType       string `json:"text_type,omitempty" jsonschema:"Text format: md (default) or text"`
 	ReplyID        int    `json:"reply_id,omitempty" jsonschema:"Optional message ID to reply to (for send)"`
 	Nickname       string `json:"nickname,omitempty" jsonschema:"Optional AI assistant nickname (for send_task_ai)"`
-	TargetUserIDs  []int  `json:"target_user_ids,omitempty" jsonschema:"Target user IDs (for forward or toggle_todo)"`
+	TargetUserIDs  []int  `json:"target_user_ids,omitempty" jsonschema:"Target user IDs (for forward, toggle_todo, or remind_todo; defaults to current user for remind_todo)"`
 	TargetDialogID int    `json:"target_dialog_id,omitempty" jsonschema:"Target dialog ID (for forward)"`
 	RemindAt       string `json:"remind_at,omitempty" jsonschema:"Reminder timestamp YYYY-MM-DD HH:MM:SS (empty to cancel reminder, for remind_todo)"`
 }
@@ -206,14 +206,28 @@ func registerMessageTools(s *mcp.Server, client *dootask.Client) {
 			if in.MsgID <= 0 {
 				return nil, nil, fmt.Errorf("msg_id is required for action=remind_todo")
 			}
+			userIDs := in.TargetUserIDs
+			if len(userIDs) == 0 {
+				me, err := client.GetUserInfo()
+				if err != nil {
+					return nil, nil, fmt.Errorf("failed to resolve current user for remind_todo (pass target_user_ids explicitly): %w", err)
+				}
+				userIDs = []int{int(me.UserID)}
+			}
 			params := map[string]any{
-				"msg_id": in.MsgID,
-				"time":   in.RemindAt,
+				"msg_id":    in.MsgID,
+				"userids":   userIDs,
+				"remind_at": in.RemindAt,
 			}
 			if err := client.NewGetRequest("/api/dialog/msg/todoremind", params, nil); err != nil {
 				return nil, nil, err
 			}
-			return jsonResult(map[string]any{"updated_reminder": true, "msg_id": in.MsgID, "remind_at": in.RemindAt})
+			return jsonResult(map[string]any{
+				"updated_reminder": true,
+				"msg_id":           in.MsgID,
+				"user_ids":         userIDs,
+				"remind_at":        in.RemindAt,
+			})
 
 		default:
 			return nil, nil, fmt.Errorf("unsupported action %q", in.Action)

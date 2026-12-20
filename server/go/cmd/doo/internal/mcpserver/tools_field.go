@@ -21,9 +21,9 @@ type queryFieldInput struct {
 type manageFieldInput struct {
 	Action       string         `json:"action" jsonschema:"Operation: create, update, toggle, delete"`
 	FieldID      int            `json:"field_id,omitempty" jsonschema:"Custom field ID (required for update, toggle, delete)"`
-	ProjectID    int            `json:"project_id,omitempty" jsonschema:"Project ID (0=global for create; >0 target project for create/toggle)"`
+	ProjectID    int            `json:"project_id,omitempty" jsonschema:"Project ID (0=global for create/update; >0 target project for create/update/toggle)"`
 	Name         string         `json:"name,omitempty" jsonschema:"Field name"`
-	Type         string         `json:"type,omitempty" jsonschema:"Field type for create: text, textarea, number, select, multi_select, date, checkbox, user, url"`
+	Type         string         `json:"type,omitempty" jsonschema:"Field type (required for create; optional for update): text, textarea, number, select, multi_select, date, checkbox, user, url"`
 	Description  *string        `json:"description,omitempty" jsonschema:"Field description"`
 	Config       map[string]any `json:"config,omitempty" jsonschema:"Field config JSON (e.g. options for select/multi_select, precision/unit for number)"`
 	DefaultValue any            `json:"default_value,omitempty" jsonschema:"Default field value"`
@@ -123,8 +123,65 @@ func registerFieldTools(s *mcp.Server, client *dootask.Client) {
 				return nil, nil, fmt.Errorf("field_id is required for action=update")
 			}
 			params := map[string]any{"id": in.FieldID}
+
+			// /api/project/field/save performs a full overwrite on edit, so fetch the existing
+			// field definition first to preserve unspecified attributes (especially type/name/config).
+			var listResp struct {
+				Lists []struct {
+					ID           int            `json:"id"`
+					ProjectID    int            `json:"project_id"`
+					Name         string         `json:"name"`
+					Type         string         `json:"type"`
+					Description  *string        `json:"description"`
+					Config       map[string]any `json:"config"`
+					DefaultValue any            `json:"default_value"`
+					IsRequired   any            `json:"is_required"`
+					ShowInCard   any            `json:"show_in_card"`
+					ShowInTable  any            `json:"show_in_table"`
+				} `json:"lists"`
+			}
+			foundExisting := false
+			if err := client.NewGetRequest("/api/project/field/list", map[string]any{
+				"project_id":       in.ProjectID,
+				"include_disabled": 1,
+			}, &listResp); err == nil {
+				for _, item := range listResp.Lists {
+					if item.ID == in.FieldID {
+						foundExisting = true
+						params["project_id"] = item.ProjectID
+						params["name"] = item.Name
+						params["type"] = item.Type
+						if item.Description != nil {
+							params["description"] = *item.Description
+						}
+						if item.Config != nil {
+							params["config"] = item.Config
+						}
+						params["default_value"] = item.DefaultValue
+						params["is_required"] = item.IsRequired
+						params["show_in_card"] = item.ShowInCard
+						params["show_in_table"] = item.ShowInTable
+						break
+					}
+				}
+			}
+			if !foundExisting {
+				if in.ProjectID > 0 {
+					params["project_id"] = in.ProjectID
+				}
+				if strings.TrimSpace(in.Type) == "" || strings.TrimSpace(in.Name) == "" {
+					if in.ProjectID == 0 {
+						return nil, nil, fmt.Errorf("field #%d not found in global fields; for a project field pass project_id (or specify both name and type)", in.FieldID)
+					}
+					return nil, nil, fmt.Errorf("field #%d not found in project #%d", in.FieldID, in.ProjectID)
+				}
+			}
+
 			if strings.TrimSpace(in.Name) != "" {
 				params["name"] = strings.TrimSpace(in.Name)
+			}
+			if strings.TrimSpace(in.Type) != "" {
+				params["type"] = strings.TrimSpace(in.Type)
 			}
 			if in.Description != nil {
 				params["description"] = *in.Description

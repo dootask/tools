@@ -194,3 +194,140 @@ func (b *bearerRoundTripper) RoundTrip(r *http.Request) (*http.Response, error) 
 	clone.Header.Set("Authorization", "Bearer "+b.token)
 	return b.base.RoundTrip(clone)
 }
+
+func TestWriteToolFixes(t *testing.T) {
+	var (
+		tagSaveQuery   string
+		fieldSaveBody  map[string]any
+		remindQuery    string
+	)
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/project/tag/list":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"ret": 1, "msg": "success",
+				"data": []map[string]any{
+					{"id": 1, "project_id": 9, "name": "旧标签", "color": "#52C41A", "desc": "原描述"},
+				},
+			})
+		case "/api/project/tag/save":
+			tagSaveQuery = r.URL.RawQuery
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"ret": 1, "msg": "success",
+				"data": map[string]any{"id": 1, "project_id": 9, "name": r.URL.Query().Get("name"), "color": r.URL.Query().Get("color")},
+			})
+		case "/api/project/field/list":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"ret": 1, "msg": "success",
+				"data": map[string]any{
+					"lists": []map[string]any{
+						{
+							"id":            1,
+							"project_id":    9,
+							"name":          "旧字段名",
+							"type":          "text",
+							"description":   "旧描述",
+							"config":        map[string]any{"max_length": 200},
+							"is_required":   false,
+							"show_in_card":  false,
+							"show_in_table": true,
+						},
+					},
+				},
+			})
+		case "/api/project/field/save":
+			_ = json.NewDecoder(r.Body).Decode(&fieldSaveBody)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"ret": 1, "msg": "修改成功",
+				"data": fieldSaveBody,
+			})
+		case "/api/users/info":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"ret": 1, "msg": "success",
+				"data": map[string]any{"userid": 6, "nickname": "测试用户"},
+			})
+		case "/api/dialog/msg/todoremind":
+			remindQuery = r.URL.RawQuery
+			_ = json.NewEncoder(w).Encode(map[string]any{"ret": 1, "msg": "设置成功", "data": map[string]any{}})
+		default:
+			_ = json.NewEncoder(w).Encode(map[string]any{"ret": 1, "msg": "ok", "data": map[string]any{}})
+		}
+	}))
+	defer backend.Close()
+
+	mcpHTTP := httptest.NewServer(NewHTTPHandler(Config{
+		ServerURL: backend.URL,
+		Version:   "test",
+	}))
+	defer mcpHTTP.Close()
+
+	httpClient := &http.Client{
+		Transport: &bearerRoundTripper{token: "dtp_test", base: http.DefaultTransport},
+	}
+	client := mcp.NewClient(&mcp.Implementation{Name: "test-fixes", Version: "1.0"}, nil)
+	ctx := context.Background()
+
+	session, err := client.Connect(ctx, &mcp.StreamableClientTransport{
+		Endpoint:   mcpHTTP.URL + "/mcp",
+		HTTPClient: httpClient,
+	}, nil)
+	if err != nil {
+		t.Fatalf("connect failed: %v", err)
+	}
+	defer session.Close()
+
+	// 1. update_tag: 透传 project_id 且自动回填未传的 color
+	res, err := session.CallTool(ctx, &mcp.CallToolParams{
+		Name: "manage_project",
+		Arguments: map[string]any{
+			"action":     "update_tag",
+			"project_id": 9,
+			"tag_id":     1,
+			"name":       "新标签",
+		},
+	})
+	if err != nil || res.IsError {
+		t.Fatalf("update_tag failed: err=%v res=%+v", err, res)
+	}
+	if !strings.Contains(tagSaveQuery, "project_id=9") || !strings.Contains(tagSaveQuery, "id=1") || !strings.Contains(tagSaveQuery, "color=%2352C41A") {
+		t.Fatalf("unexpected tag save query: %s", tagSaveQuery)
+	}
+
+	// 2. manage_task_fields update: 自动保留原 type 与 config
+	res, err = session.CallTool(ctx, &mcp.CallToolParams{
+		Name: "manage_task_fields",
+		Arguments: map[string]any{
+			"action":     "update",
+			"project_id": 9,
+			"field_id":   1,
+			"name":       "新字段名",
+		},
+	})
+	if err != nil || res.IsError {
+		t.Fatalf("manage_task_fields update failed: err=%v res=%+v", err, res)
+	}
+	if fieldSaveBody["type"] != "text" || fieldSaveBody["name"] != "新字段名" {
+		t.Fatalf("unexpected field save body: %+v", fieldSaveBody)
+	}
+	cfg, _ := fieldSaveBody["config"].(map[string]any)
+	if cfg == nil || cfg["max_length"] != float64(200) {
+		t.Fatalf("expected existing config preserved, got: %+v", fieldSaveBody["config"])
+	}
+
+	// 3. remind_todo: 使用 remind_at 且默认回填当前用户 userids
+	res, err = session.CallTool(ctx, &mcp.CallToolParams{
+		Name: "manage_message",
+		Arguments: map[string]any{
+			"action":    "remind_todo",
+			"msg_id":    1219,
+			"remind_at": "2026-12-25 10:00:00",
+		},
+	})
+	if err != nil || res.IsError {
+		t.Fatalf("remind_todo failed: err=%v res=%+v", err, res)
+	}
+	if !strings.Contains(remindQuery, "msg_id=1219") || !strings.Contains(remindQuery, "remind_at=2026-12-25") || !strings.Contains(remindQuery, "userids") {
+		t.Fatalf("unexpected todoremind query: %s", remindQuery)
+	}
+}

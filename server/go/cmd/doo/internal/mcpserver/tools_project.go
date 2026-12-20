@@ -20,7 +20,7 @@ type queryProjectInput struct {
 
 type manageProjectInput struct {
 	Action      string `json:"action" jsonschema:"Operation: create, update, create_column, update_column, delete_column, create_tag, update_tag, delete_tag"`
-	ProjectID   int    `json:"project_id,omitempty" jsonschema:"Project ID (required for update, create_column, create_tag)"`
+	ProjectID   int    `json:"project_id,omitempty" jsonschema:"Project ID (required for update, create_column, create_tag, update_tag)"`
 	ColumnID    int    `json:"column_id,omitempty" jsonschema:"Kanban column ID (required for update_column, delete_column)"`
 	TagID       int    `json:"tag_id,omitempty" jsonschema:"Tag ID (required for update_tag, delete_tag)"`
 	Name        string `json:"name,omitempty" jsonschema:"Project, column, or tag name"`
@@ -209,15 +209,48 @@ func registerProjectTools(s *mcp.Server, client *dootask.Client) {
 			return jsonResult(out)
 
 		case "update_tag":
-			if in.TagID <= 0 {
-				return nil, nil, fmt.Errorf("tag_id is required for action=update_tag")
+			if in.ProjectID <= 0 || in.TagID <= 0 {
+				return nil, nil, fmt.Errorf("project_id and tag_id are required for action=update_tag")
 			}
-			params := map[string]any{"id": in.TagID}
-			if strings.TrimSpace(in.Name) != "" {
-				params["name"] = strings.TrimSpace(in.Name)
+			name := strings.TrimSpace(in.Name)
+			color := strings.TrimSpace(in.Color)
+			desc := strings.TrimSpace(in.Desc)
+			if name == "" || color == "" {
+				var tags []struct {
+					ID    int    `json:"id"`
+					Name  string `json:"name"`
+					Color string `json:"color"`
+					Desc  string `json:"desc"`
+				}
+				if err := client.NewGetRequest("/api/project/tag/list", map[string]any{"project_id": in.ProjectID}, &tags); err == nil {
+					for _, t := range tags {
+						if t.ID == in.TagID {
+							if name == "" {
+								name = t.Name
+							}
+							if color == "" {
+								color = t.Color
+							}
+							if desc == "" {
+								desc = t.Desc
+							}
+							break
+						}
+					}
+				}
 			}
-			if strings.TrimSpace(in.Color) != "" {
-				params["color"] = strings.TrimSpace(in.Color)
+			params := map[string]any{
+				"id":         in.TagID,
+				"project_id": in.ProjectID,
+			}
+			if name != "" {
+				params["name"] = name
+			}
+			if color != "" {
+				params["color"] = color
+			}
+			if desc != "" {
+				params["desc"] = desc
 			}
 			var out any
 			if err := client.NewGetRequest("/api/project/tag/save", params, &out); err != nil {
