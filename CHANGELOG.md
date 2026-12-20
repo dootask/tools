@@ -2,6 +2,16 @@
 
 DooTask Tools 仓库的版本变更记录。包含前端工具库 `@dootask/tools`、命令行 `@dootask/cli`（含 doo 二进制）、Python SDK `dootask-tools`、Node SDK 与 Go SDK，统一版本号发布。
 
+## [3.5.1]
+
+修复 `doo mcp` 内置 MCP 服务端在更新项目标签、更新自定义字段和设置消息待办提醒时的参数透传问题。
+
+### Bug Fixes
+
+- 修复 `manage_project(action="update_tag")` 漏传 `project_id` 导致修改项目标签报参数错误的问题，并在仅修改名称或颜色时自动回填原值
+- 修复 `manage_task_fields(action="update")` 未保留原字段类型与配置导致更新自定义字段失败的问题，改为先读取原字段再合并覆盖保存
+- 修复 `manage_message(action="remind_todo")` 参数名错误及未传目标成员的问题，修正为 `remind_at` 并支持省略 `target_user_ids` 时默认提醒当前用户
+
 ## [3.5.0]
 
 `doo` 命令行新增内置 MCP（Model Context Protocol）服务端，AI 客户端可直接通过 HTTP/SSE 或 stdio 接入 DooTask。
