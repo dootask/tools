@@ -51,7 +51,7 @@ var readCmds = map[string]bool{
 	"tag list":   true,
 	"task files": true, "task list": true, "task view": true,
 	"user basic": true, "user departments": true, "user info": true, "user search": true,
-	"meta": true,
+	"meta": true, "mcp": true,
 }
 
 // cmdPath 命令路径（去掉根命令名），如 "task delete"。
