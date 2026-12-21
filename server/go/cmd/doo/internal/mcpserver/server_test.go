@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -105,7 +106,7 @@ func TestHTTPAuthAndModulesAndToolCall(t *testing.T) {
 		t.Fatalf("invalid modules status = %d, want 400", resp.StatusCode)
 	}
 
-	// 3. 使用官方 MCP Client 通过 Streamable HTTP 连接（全量模块 = 15 个工具）
+	// 3. 使用官方 MCP Client 通过 Streamable HTTP 连接（全量模块 = 17 个工具）
 	ctx := context.Background()
 	authRT := &bearerRoundTripper{token: "dtp_secret123", base: http.DefaultTransport}
 	httpClient := &http.Client{Transport: authRT}
@@ -124,8 +125,8 @@ func TestHTTPAuthAndModulesAndToolCall(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListTools failed: %v", err)
 	}
-	if len(listRes.Tools) != 15 {
-		t.Fatalf("full mode tools count = %d, want 15", len(listRes.Tools))
+	if len(listRes.Tools) != 17 {
+		t.Fatalf("full mode tools count = %d, want 17", len(listRes.Tools))
 	}
 
 	// 验证只读工具注解正确设置
@@ -135,8 +136,8 @@ func TestHTTPAuthAndModulesAndToolCall(t *testing.T) {
 			readOnlyCount++
 		}
 	}
-	if readOnlyCount != 9 {
-		t.Fatalf("readOnly tools count = %d, want 9", readOnlyCount)
+	if readOnlyCount != 10 {
+		t.Fatalf("readOnly tools count = %d, want 10", readOnlyCount)
 	}
 
 	// 4. 实际调用 query_project action=list，确认鉴权透传与结果返回
@@ -329,5 +330,194 @@ func TestWriteToolFixes(t *testing.T) {
 	}
 	if !strings.Contains(remindQuery, "msg_id=1219") || !strings.Contains(remindQuery, "remind_at=2026-12-25") || !strings.Contains(remindQuery, "userids") {
 		t.Fatalf("unexpected todoremind query: %s", remindQuery)
+	}
+}
+
+func TestAppTools(t *testing.T) {
+	var lastAuth string
+	var lastCallBody map[string]any
+
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		lastAuth = r.Header.Get("Authorization")
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/appstore/api/v1/internal/cli/apps":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"code":    200,
+				"message": "ok",
+				"data": []map[string]any{
+					{
+						"app_id":        "approve",
+						"name":          "审批中心",
+						"version":       "0.3.2",
+						"title":         "审批中心 Approve",
+						"command_count": 2,
+					},
+				},
+			})
+		case "/appstore/api/v1/internal/cli/approve/spec":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"code":    200,
+				"message": "ok",
+				"data": map[string]any{
+					"app_id":  "approve",
+					"version": "0.3.2",
+					"source":  "file",
+					"title":   "审批中心 Approve",
+					"commands": []map[string]any{
+						{
+							"name":    "list-approvals",
+							"summary": "列出审批单",
+							"method":  "GET",
+							"path":    "/apps/approve/api/insts",
+							"params": []map[string]any{
+								{"name": "box", "in": "query", "type": "string", "enum": []string{"todo", "mine"}},
+							},
+						},
+						{
+							"name":     "submit-approval",
+							"summary":  "发起审批",
+							"method":   "POST",
+							"path":     "/apps/approve/api/insts",
+							"has_body": true,
+							"params": []map[string]any{
+								{"name": "defId", "in": "body", "type": "integer", "required": true},
+							},
+						},
+					},
+				},
+			})
+		case "/appstore/api/v1/internal/cli/approve/call":
+			_ = json.NewDecoder(r.Body).Decode(&lastCallBody)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"code":    200,
+				"message": "ok",
+				"data": map[string]any{
+					"status": 200,
+					"json":   map[string]any{"ok": true, "command": lastCallBody["command"]},
+				},
+			})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer backend.Close()
+
+	mcpHTTP := httptest.NewServer(NewHTTPHandler(Config{
+		ServerURL: backend.URL,
+		Version:   "test",
+	}))
+	defer mcpHTTP.Close()
+
+	ctx := context.Background()
+	client := mcp.NewClient(&mcp.Implementation{Name: "test-client", Version: "0.0.1"}, nil)
+	session, err := client.Connect(ctx, &mcp.StreamableClientTransport{
+		Endpoint: mcpHTTP.URL + "/mcp?token=dtp_app_token&modules=app",
+	}, nil)
+	if err != nil {
+		t.Fatalf("connect failed: %v", err)
+	}
+	defer session.Close()
+
+	listTools, err := session.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatalf("ListTools failed: %v", err)
+	}
+	if len(listTools.Tools) != 2 {
+		t.Fatalf("app module tools count = %d, want 2", len(listTools.Tools))
+	}
+
+	// 1. list_apps
+	res, err := session.CallTool(ctx, &mcp.CallToolParams{
+		Name:      "query_app",
+		Arguments: map[string]any{"action": "list_apps"},
+	})
+	if err != nil || res.IsError {
+		t.Fatalf("list_apps failed: err=%v res=%+v", err, res)
+	}
+	if lastAuth != "Bearer dtp_app_token" {
+		t.Fatalf("expected Bearer dtp_app_token, got %q", lastAuth)
+	}
+
+	// 2. list_commands with keyword filter
+	res, err = session.CallTool(ctx, &mcp.CallToolParams{
+		Name:      "query_app",
+		Arguments: map[string]any{"action": "list_commands", "app_id": "approve", "keyword": "审批单"},
+	})
+	if err != nil || res.IsError {
+		t.Fatalf("list_commands failed: err=%v res=%+v", err, res)
+	}
+
+	// 3. get_command
+	res, err = session.CallTool(ctx, &mcp.CallToolParams{
+		Name:      "query_app",
+		Arguments: map[string]any{"action": "get_command", "app_id": "approve", "command": "list-approvals"},
+	})
+	if err != nil || res.IsError {
+		t.Fatalf("get_command failed: err=%v res=%+v", err, res)
+	}
+
+	// 4. query_app(call) allows GET
+	res, err = session.CallTool(ctx, &mcp.CallToolParams{
+		Name: "query_app",
+		Arguments: map[string]any{
+			"action":  "call",
+			"app_id":  "approve",
+			"command": "list-approvals",
+			"args":    map[string]any{"box": "todo", "page": 1},
+		},
+	})
+	if err != nil || res.IsError {
+		t.Fatalf("query_app call GET failed: err=%v res=%+v", err, res)
+	}
+	if lastCallBody["command"] != "list-approvals" {
+		t.Fatalf("unexpected call body: %+v", lastCallBody)
+	}
+
+	// 5. query_app(call) rejects mutating POST command
+	res, err = session.CallTool(ctx, &mcp.CallToolParams{
+		Name: "query_app",
+		Arguments: map[string]any{
+			"action":  "call",
+			"app_id":  "approve",
+			"command": "submit-approval",
+		},
+	})
+	if err == nil && !res.IsError {
+		t.Fatalf("expected query_app(call) to reject POST command, got success: %+v", res)
+	}
+
+	// 6. manage_app executes POST command with nested data
+	res, err = session.CallTool(ctx, &mcp.CallToolParams{
+		Name: "manage_app",
+		Arguments: map[string]any{
+			"app_id":  "approve",
+			"command": "submit-approval",
+			"data": map[string]any{
+				"defId":    3,
+				"formData": map[string]any{"reason": "年假"},
+			},
+		},
+	})
+	if err != nil || res.IsError {
+		t.Fatalf("manage_app POST failed: err=%v res=%+v", err, res)
+	}
+	if lastCallBody["command"] != "submit-approval" || lastCallBody["data"] == nil {
+		t.Fatalf("unexpected manage_app call body: %+v", lastCallBody)
+	}
+}
+
+func TestTruncateUTF8(t *testing.T) {
+	// 每个中文字符占 3 字节，按非 3 倍数字节截断不能破坏 UTF-8 合法性
+	s := "审批单测试内容"
+	got := truncateUTF8(s, 7)
+	if !utf8.ValidString(got) {
+		t.Fatalf("expected valid UTF-8, got %q", got)
+	}
+	if got != "审批" {
+		t.Fatalf("got %q, want %q", got, "审批")
+	}
+	if unchanged := truncateUTF8(s, 100); unchanged != s {
+		t.Fatalf("expected unchanged string, got %q", unchanged)
 	}
 }

@@ -45,6 +45,7 @@ var AllModules = []string{
 	"message",
 	"file",
 	"report",
+	"app",
 }
 
 // Config 定义 MCP 服务启动参数。
@@ -138,6 +139,10 @@ func ValidateToken(token string, allowAny bool) error {
 
 // NewMCPServer 为单个会话/客户端构造独立的 *mcp.Server，仅注册启用的模块工具。
 func NewMCPServer(client *dootask.Client, version string, modules []string) *mcp.Server {
+	return newMCPServerWithAppStore(client, nil, version, modules)
+}
+
+func newMCPServerWithAppStore(client *dootask.Client, appClient *appStoreClient, version string, modules []string) *mcp.Server {
 	if len(modules) == 0 {
 		modules = AllModules
 	}
@@ -175,6 +180,9 @@ func NewMCPServer(client *dootask.Client, version string, modules []string) *mcp
 	if enabled["report"] {
 		registerReportTools(s, client)
 	}
+	if enabled["app"] {
+		registerAppTools(s, appClient)
+	}
 
 	return s
 }
@@ -202,7 +210,8 @@ func NewHTTPHandler(cfg Config) http.Handler {
 			dootask.WithTimeout(cfg.RequestTimeout),
 			dootask.WithVersion(cfg.CompatVersion),
 		)
-		return NewMCPServer(client, cfg.Version, modules), nil
+		appClient := newAppStoreClient(cfg.ServerURL, token, cfg.CompatVersion, cfg.RequestTimeout)
+		return newMCPServerWithAppStore(client, appClient, cfg.Version, modules), nil
 	}
 
 	streamable := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
@@ -354,7 +363,8 @@ func RunStdio(ctx context.Context, cfg Config, token string) error {
 		dootask.WithTimeout(cfg.RequestTimeout),
 		dootask.WithVersion(cfg.CompatVersion),
 	)
-	srv := NewMCPServer(client, cfg.Version, cfg.DefaultModules)
+	appClient := newAppStoreClient(cfg.ServerURL, token, cfg.CompatVersion, cfg.RequestTimeout)
+	srv := newMCPServerWithAppStore(client, appClient, cfg.Version, cfg.DefaultModules)
 	return srv.Run(ctx, &mcp.StdioTransport{})
 }
 
