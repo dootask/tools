@@ -59,7 +59,7 @@ doo app catalog --search 客户管理
 
 ### 内置 MCP 服务端
 
-除命令行调用外，`doo` 也内置了 MCP（Model Context Protocol）服务端（15 个读写分离聚合工具，支持按模块过滤）：
+除命令行调用外，`doo` 也内置了 MCP（Model Context Protocol）服务端（17 个读写分离聚合工具，支持按模块过滤）：
 
 ```bash
 # 本地 stdio 模式（供 Claude Desktop / Cursor 等客户端直连）

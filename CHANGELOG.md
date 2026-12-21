@@ -2,6 +2,16 @@
 
 DooTask Tools 仓库的版本变更记录。包含前端工具库 `@dootask/tools`、命令行 `@dootask/cli`（含 doo 二进制）、Python SDK `dootask-tools`、Node SDK 与 Go SDK，统一版本号发布。
 
+## [3.6.0]
+
+`doo mcp` 新增已安装应用调用模块（`app`），支持 AI 通过渐进式发现与读写分离工具安全调用已安装的 DooTask 应用能力。
+
+### Features
+
+- `doo mcp` 新增 `app` 模块（共 9 个模块、17 个读写分离聚合工具），支持通过 `--modules` 或 `?modules=` 按需启用
+- 新增只读工具 `query_app`：支持列出已安装且声明 OpenAPI 的应用（`list_apps`）、按关键词/标签/方法检索应用指令（`list_commands`）、查看指令参数定义（`get_command`）以及执行只读查询指令（`call`，自动拦截非 `GET`/`HEAD` 操作）
+- 新增写入工具 `manage_app`：支持执行已声明的应用写操作指令并传入结构化 JSON 请求体，禁用 `raw` 任意路径代理，并对超长输出按 UTF-8 字符边界安全截断
+
 ## [3.5.1]
 
 修复 `doo mcp` 内置 MCP 服务端在更新项目标签、更新自定义字段和设置消息待办提醒时的参数透传问题。

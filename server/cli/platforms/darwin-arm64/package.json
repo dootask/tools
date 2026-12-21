@@ -1,6 +1,6 @@
 {
     "name": "@dootask/cli-darwin-arm64",
-    "version": "3.5.1",
+    "version": "3.6.0",
     "description": "doo CLI binary for darwin/arm64 (Apple Silicon)",
     "os": ["darwin"],
     "cpu": ["arm64"],
