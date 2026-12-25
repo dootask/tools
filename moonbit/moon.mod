@@ -10,6 +10,8 @@ license = "MIT"
 
 description = "Official MoonBit 1.0 SDK for DooTask MicroApps (Protocol v2 + Server Client)"
 
+keywords = [ "dootask", "sdk", "microapp", "protocol", "http" ]
+
 import {
   "moonbitlang/async@0.22.11",
 }
