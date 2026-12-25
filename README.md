@@ -594,13 +594,14 @@ const res = await fetch("/apps/example/api/list", {
 
 配置文件也要一起改：`menu_items` 的 `type`、`immersive`、`width`、`{user_token}` 这类旧字段和占位符都已删除，见开发指南。
 
-## 后端服务
+## 后端服务与多语言 SDK
 
-DooTask 提供多语言后端工具库，方便在服务端调用主程序接口、用应用令牌校验用户：
+DooTask 提供多语言工具库，方便在服务端调用主程序接口、用应用令牌校验用户，或用 MoonBit 全栈开发微应用：
 
 - [Go](server/go)
 - [Python](server/python)
 - [Node](server/node)
+- [MoonBit](moonbit)（协议 v2 全栈 SDK：前端 JS 客户端 + Native 服务端 `DooTaskClient`）
 
 ## 许可证
 

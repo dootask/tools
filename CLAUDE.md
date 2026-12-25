@@ -33,6 +33,7 @@ npm publish
 - `server/go/` - Go SDK
 - `server/python/dootask/` - Python SDK，核心类 `DooTaskClient`
 - `server/node/src/` - Node.js SDK
+- `moonbit/` - MoonBit 1.0 全栈 SDK（`protocol/` + 前端 JS `client/` + Native 服务端 `server/`）
 - `example/` - Vue 3 + Vite 示例应用，配置成应用的窗口入口后在 DooTask 里逐个试接口
 
 ## 架构要点
@@ -64,7 +65,7 @@ npm publish
 
 ### 扩展后端 SDK
 
-在 `server/go`、`server/python`、`server/node` 中为同一后端接口建模，保持方法命名、请求参数与返回结构一致。
+在 `server/go`、`server/python`、`server/node` 以及 `moonbit/server` 中为同一后端接口建模，保持方法命名、请求参数与返回结构一致。扩展前端协议 API 时同步更新 `moonbit/protocol` 与 `moonbit/client`。
 
 ## 代码风格
 
